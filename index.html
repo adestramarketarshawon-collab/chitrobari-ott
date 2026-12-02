@@ -2102,5 +2102,197 @@
       startHeroAutoplay();
     });
   </script>
+<script>
+  (function () {
+    const SECRET_HASH = "#shawon-admin";
+    const ADMIN_PIN = "#shawon-admin";
+
+    function getAdminTrigger() {
+      return (
+        document.querySelector('[data-admin-btn], #adminBtn, #openAdminBtn, [onclick*="admin" i], [onclick*="cms" i]') ||
+        Array.from(document.querySelectorAll("button, a")).find((el) =>
+          /admin/i.test(el.textContent.trim())
+        )
+      );
+    }
+
+    function syncAdminVisibility() {
+      const btn = getAdminTrigger();
+      if (!btn) return;
+      const isAllowed = window.location.hash === SECRET_HASH;
+      btn.style.display = isAllowed ? "" : "none";
+    }
+
+    document.addEventListener("click", function (e) {
+      const btn = getAdminTrigger();
+      if (!btn) return;
+      const clickedBtn = e.target.closest("button, a");
+      if (clickedBtn && clickedBtn === btn) {
+        if (window.location.hash !== SECRET_HASH) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        const enteredPin = prompt("Admin PIN দিন:");
+        if (enteredPin !== ADMIN_PIN) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          alert("ভুল PIN! প্রবেশের অনুমতি নেই।");
+        }
+      }
+    }, true);
+
+    window.addEventListener("DOMContentLoaded", syncAdminVisibility);
+    window.addEventListener("hashchange", syncAdminVisibility);
+    setTimeout(syncAdminVisibility, 300);
+  })();
+</script>
+<script>
+  (function () {
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const match = String(url).trim().match(
+        /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+      );
+      return match ? match[1] : null;
+    }
+
+    function setAutoThumbnailFromUrl(inputEl) {
+      const videoId = extractYouTubeId(inputEl.value);
+      if (!videoId) return;
+
+      const highResThumb = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+      const allInputs = Array.from(document.querySelectorAll("input, textarea"));
+      const thumbInput = allInputs.find((el) =>
+        el !== inputEl && /thumb|poster|image|img|cover/i.test(
+          `${el.id || ""} ${el.name || ""} ${el.placeholder || ""} ${el.getAttribute("aria-label") || ""}`
+        )
+      );
+
+      if (thumbInput && !thumbInput.dataset.manualThumb) {
+        thumbInput.value = highResThumb;
+        thumbInput.dispatchEvent(new Event("input", { bubbles: true }));
+        thumbInput.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+
+    document.addEventListener("input", function (e) {
+      const el = e.target;
+      if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+
+      const meta = `${el.id || ""} ${el.name || ""} ${el.placeholder || ""} ${el.getAttribute("aria-label") || ""}`;
+      if (/thumb|poster|image|img|cover/i.test(meta)) {
+        el.dataset.manualThumb = el.value.trim() ? "1" : "";
+        return;
+      }
+
+      if (/youtube\.com|youtu\.be/i.test(el.value) || /video|url|link|stream|embed/i.test(meta)) {
+        setAutoThumbnailFromUrl(el);
+      }
+    });
+
+    document.addEventListener("error", function (e) {
+      const img = e.target;
+      if (img && img.tagName === "IMG" && img.src && img.src.includes("img.youtube.com/vi/")) {
+        if (img.src.includes("maxresdefault.jpg")) {
+          img.src = img.src.replace("maxresdefault.jpg", "hqdefault.jpg");
+        }
+      }
+    }, true);
+  })();
+</script>
+<script>
+  (function () {
+    function getYouTubeId(url) {
+      if (!url) return null;
+      const m = String(url).trim().match(
+        /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+      );
+      return m ? m[1] : null;
+    }
+
+    function getThumbUrl(videoId) {
+      return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+    }
+
+    function getEmbedUrl(videoId) {
+      return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
+    }
+
+    function fillThumbFromInput(el) {
+      const vid = getYouTubeId(el.value);
+      if (!vid) return;
+      const thumb = getThumbUrl(vid);
+
+      const form = el.closest("form, .modal, .admin-panel, [id*='admin' i], [class*='admin' i]") || document;
+      const inputs = Array.from(form.querySelectorAll("input, textarea"));
+      const thumbField = inputs.find(
+        (inp) =>
+          inp !== el &&
+          /thumb|poster|image|img|cover|photo/i.test(
+            `${inp.id || ""} ${inp.name || ""} ${inp.placeholder || ""} ${inp.getAttribute("aria-label") || ""}`
+          )
+      );
+
+      if (thumbField && !thumbField.dataset.userEdited) {
+        thumbField.value = thumb;
+        thumbField.dispatchEvent(new Event("input", { bubbles: true }));
+        thumbField.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+
+    document.addEventListener("input", function (e) {
+      const el = e.target;
+      if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+
+      const meta = `${el.id || ""} ${el.name || ""} ${el.placeholder || ""} ${el.getAttribute("aria-label") || ""}`;
+      if (/thumb|poster|image|img|cover|photo/i.test(meta)) {
+        el.dataset.userEdited = el.value.trim() ? "1" : "";
+        return;
+      }
+
+      if (/youtube\.com|youtu\.be/i.test(el.value) || /video|url|link|stream|watch|embed/i.test(meta)) {
+        fillThumbFromInput(el);
+      }
+    });
+
+    function syncCatalogAndRender() {
+      try {
+        if (typeof appState !== "undefined" && Array.isArray(appState.catalog)) {
+          appState.catalog.forEach((item) => {
+            const rawLink = item.videoUrl || item.url || item.link || item.streamUrl || item.youtube || "";
+            const vid = getYouTubeId(rawLink);
+            if (vid) {
+              if (!item.thumbnail && !item.poster && !item.image && !item.img) {
+                item.thumbnail = getThumbUrl(vid);
+              }
+              item.embedUrl = getEmbedUrl(vid);
+            }
+          });
+        }
+        if (typeof renderHeroCarousel === "function") renderHeroCarousel();
+        if (typeof renderContinueWatching === "function") renderContinueWatching();
+        if (typeof renderTop10Rail === "function") renderTop10Rail();
+        if (typeof renderCategoryRails === "function") renderCategoryRails();
+      } catch (_) {}
+    }
+
+    document.addEventListener("submit", function () {
+      setTimeout(syncCatalogAndRender, 120);
+    }, true);
+
+    document.addEventListener("click", function (e) {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (/save|add|publish|submit|create|update|সেভ|যুক্ত|পাবলিশ/i.test(btn.textContent || "")) {
+        setTimeout(syncCatalogAndRender, 150);
+      }
+    }, true);
+
+    window.addEventListener("DOMContentLoaded", function () {
+      setTimeout(syncCatalogAndRender, 200);
+    });
+  })();
+</script>
 </body>
 </html>
