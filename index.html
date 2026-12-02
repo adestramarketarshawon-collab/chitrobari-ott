@@ -2294,5 +2294,146 @@
     });
   })();
 </script>
+  <script>
+(function () {
+  function extractYtId(val) {
+    if (!val) return "";
+    const s = String(val).trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+    const patterns = [
+      /(?:youtube\.com\/watch\?v=|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+      /[?&]v=([a-zA-Z0-9_-]{11})/
+    ];
+    for (const p of patterns) {
+      const m = s.match(p);
+      if (m && m[1]) return m[1];
+    }
+    return "";
+  }
+
+  function findVideoSource(item) {
+    if (!item || typeof item !== "object") return "";
+    const keys = ["videoUrl", "url", "link", "streamUrl", "youtube", "embedUrl", "video", "src"];
+    for (const k of keys) {
+      if (typeof item[k] === "string" && item[k].trim()) {
+        return item[k].trim();
+      }
+    }
+    return "";
+  }
+
+  function renderYtInsidePlayer(modalEl, item) {
+    if (!modalEl || !item) return;
+    const raw = findVideoSource(item);
+    const vid =
+      extractYtId(raw) ||
+      extractYtId(item.embedUrl) ||
+      extractYtId(item.youtubeId) ||
+      extractYtId(item.thumbnail);
+
+    if (!vid) return;
+
+    const videoEl = modalEl.querySelector("video");
+    const targetBox = (videoEl && videoEl.parentElement) || modalEl;
+    let frame = targetBox.querySelector("#yt-player-frame");
+
+    if (!frame) {
+      frame = document.createElement("iframe");
+      frame.id = "yt-player-frame";
+      frame.style.width = "100%";
+      frame.style.aspectRatio = "16 / 9";
+      frame.style.minHeight = "280px";
+      frame.style.border = "0";
+      frame.style.borderRadius = "12px";
+      frame.allow =
+        "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      frame.allowFullscreen = true;
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.style.display = "none";
+        videoEl.insertAdjacentElement("afterend", frame);
+      } else {
+        targetBox.prepend(frame);
+      }
+    }
+
+    frame.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`;
+
+    // Partner Link-এ বাইরের borojeetads.space লিংক এড়াতে নিরাপদ লিংক সেট করা
+    const links = modalEl.querySelectorAll("a");
+    links.forEach((a) => {
+      const txt = (a.textContent || "").toLowerCase();
+      const href = a.getAttribute("href") || "";
+      if (txt.includes("partner") || href.includes("borojeetads")) {
+        a.href = `https://www.youtube.com/watch?v=${vid}`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+      }
+    });
+  }
+
+  // প্লেয়ার বা আইটেম ক্লিক হলে ইউটিউব আইডি খুঁজে প্লেয়ারে বসানো
+  document.addEventListener(
+    "click",
+    function (e) {
+      const clickable = e.target.closest("[data-id], [data-item-id], [data-movie-id], .movie-card, .card, button, a");
+      const catalog =
+        (typeof appState !== "undefined" && Array.isArray(appState.catalog) && appState.catalog) ||
+        (typeof INITIAL_CATALOG !== "undefined" && Array.isArray(INITIAL_CATALOG) && INITIAL_CATALOG) ||
+        [];
+
+      let matchedItem = null;
+      if (clickable && catalog.length) {
+        const idAttr =
+          clickable.getAttribute("data-id") ||
+          clickable.getAttribute("data-item-id") ||
+          clickable.getAttribute("data-movie-id");
+        if (idAttr) {
+          matchedItem = catalog.find((it) => String(it.id) === String(idAttr));
+        }
+        if (!matchedItem) {
+          const text = (clickable.textContent || "").toLowerCase();
+          if (text.includes("mohamaya") || text.includes("মহামায়া")) {
+            matchedItem = catalog.find(
+              (it) =>
+                String(it.title || "").toLowerCase().includes("mohamaya") ||
+                String(it.titleBn || it.bnTitle || "").includes("মহামায়া")
+            );
+          }
+        }
+      }
+
+      if (matchedItem) {
+        setTimeout(() => {
+          const modals = Array.from(document.querySelectorAll("div, section, dialog")).filter((el) => {
+            const st = window.getComputedStyle(el);
+            return st.display !== "none" && st.visibility !== "hidden" && (el.querySelector("video") || el.textContent.includes("Saved Progress"));
+          });
+          if (modals.length) {
+            renderYtInsidePlayer(modals[modals.length - 1], matchedItem);
+          }
+        }, 120);
+      }
+    },
+    true
+  );
+})();
+</script>
+  {
+  "id": "cb-mohamaya-2026",
+  "title": "Mohamaya",
+  "titleBn": "মহামায়া",
+  "type": "movie",
+  "category": "Bangla Movies",
+  "genre": "Bangla Song",
+  "year": 2026,
+  "duration": "3m",
+  "lang": "BN",
+  "videoUrl": "https://www.youtube.com/watch?v=cvm_6UktCGc",
+  "embedUrl": "https://www.youtube.com/embed/cvm_6UktCGc?autoplay=1&rel=0",
+  "thumbnail": "https://img.youtube.com/vi/cvm_6UktCGc/hqdefault.jpg",
+  "synopsis": "A soulful Bengali track about deep emotion, love, and lingering memories.",
+  "synopsisBn": "ভালোবাসা, আবেগ আর স্মৃতির মায়ায় জড়ানো একটি সুন্দর বাংলা গান।"
+}
 </body>
 </html>
